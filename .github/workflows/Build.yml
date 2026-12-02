@@ -1,34 +1,38 @@
 
-<?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0"
-         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+name: Xeravo Scoreboard Build
 
-    <modelVersion>4.0.0</modelVersion>
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
 
-    <groupId>me.xeravo</groupId>
-    <artifactId>XeravoScoreboard</artifactId>
-    <version>1.0.0</version>
+jobs:
+  build:
+    runs-on: ubuntu-latest
 
-    <properties>
-        <maven.compiler.release>21</maven.compiler.release>
-        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    </properties>
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-    <repositories>
-        <repository>
-            <id>papermc</id>
-            <url>https://repo.papermc.io/repository/maven-public/</url>
-        </repository>
-    </repositories>
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
 
-    <dependencies>
-        <dependency>
-            <groupId>io.papermc.paper</groupId>
-            <artifactId>paper-api</artifactId>
-            <version>1.21.4-R0.1-SNAPSHOT</version>
-            <scope>provided</scope>
-        </dependency>
-    </dependencies>
+      - name: Check files
+        run: |
+          echo "Checking project files"
+          ls -la
+          test -f pom.xml
+          test -f src/main/resources/plugin.yml
 
-</project>
+      - name: Build
+        run: mvn -B clean package
+
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: XeravoScoreboard
+          path: target/*.jar
