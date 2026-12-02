@@ -1,40 +1,32 @@
 
-name: Build Xeravo Scoreboard
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
 
-on:
-  workflow_dispatch:
-  push:
-    branches:
-      - main
+    <groupId>me.xeravo</groupId>
+    <artifactId>XeravoScoreboard</artifactId>
+    <version>1.0.0</version>
 
-permissions:
-  contents: read
+    <properties>
+        <maven.compiler.release>21</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
+    <repositories>
+        <repository>
+            <id>papermc</id>
+            <url>https://repo.papermc.io/repository/maven-public/</url>
+        </repository>
+    </repositories>
 
-    steps:
-      - name: Repository checkout
-        uses: actions/checkout@v4
-
-      - name: Install Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Check project
-        run: |
-          ls -la
-          test -f pom.xml
-
-      - name: Build with Maven
-        run: mvn --batch-mode --no-transfer-progress clean package
-
-      - name: Upload plugin
-        uses: actions/upload-artifact@v4
-        with:
-          name: XeravoScoreboard
-          path: target/*.jar
-          if-no-files-found: error
+    <dependencies>
+        <dependency>
+            <groupId>io.papermc.paper</groupId>
+            <artifactId>paper-api</artifactId>
+            <version>1.21.4-R0.1-SNAPSHOT</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+</project>
