@@ -1,0 +1,19 @@
+
+name: XeravoScoreboard
+version: 1.0.0
+main: me.xeravo.Scoreboard
+api-version: '1.21'
+author: Xeravo
+description: Xeravo SMP Scoreboard
+
+commands:
+  para:
+    description: Paranızı gösterir
+  paraver:
+    description: Oyuncuya para verir
+    usage: /paraver <oyuncu> <miktar>
+    permission: xeravo.admin
+
+permissions:
+  xeravo.admin:
+    default: op
