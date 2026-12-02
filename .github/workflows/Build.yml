@@ -10,27 +10,24 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Score;
-import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scoreboard.ScoreboardManager;
 
 import java.util.*;
 
-public class Scoreboard extends JavaPlugin {
+public class ScoreboardPlugin extends JavaPlugin {
 
     private final Map<UUID, org.bukkit.scoreboard.Scoreboard> boards = new HashMap<>();
-    private final Map<UUID, List<String>> oldLines = new HashMap<>();
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
 
-        new BukkitRunnable() {
-            @Override
-            public void run() {
-                for (Player player : Bukkit.getOnlinePlayers()) {
-                    updateBoard(player);
-                }
+        // Her saniye skorbordları güncelle
+        Bukkit.getScheduler().runTaskTimer(this, () -> {
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                updateBoard(player);
             }
-        }.runTaskTimer(this, 20L, 20L);
+        }, 20L, 20L);
 
         getLogger().info("Xeravo Scoreboard aktif!");
     }
@@ -39,7 +36,6 @@ public class Scoreboard extends JavaPlugin {
     public void onDisable() {
         saveConfig();
         boards.clear();
-        oldLines.clear();
     }
 
     private double getMoney(Player player) {
@@ -53,28 +49,29 @@ public class Scoreboard extends JavaPlugin {
 
     private void updateBoard(Player player) {
         UUID uuid = player.getUniqueId();
+        ScoreboardManager manager = Bukkit.getScoreboardManager();
+        if (manager == null) return;
 
         org.bukkit.scoreboard.Scoreboard board = boards.get(uuid);
 
         if (board == null) {
-            board = Bukkit.getScoreboardManager().getNewScoreboard();
-            Objective objective = board.registerNewObjective(
-                "xeravo", "dummy", "XERAVO SMP"
-            );
+            board = manager.getNewScoreboard();
+            Objective objective = board.registerNewObjective("xeravo", "dummy", "XERAVO SMP");
             objective.setDisplaySlot(DisplaySlot.SIDEBAR);
             boards.put(uuid, board);
         }
 
         Objective objective = board.getObjective("xeravo");
+        if (objective == null) return;
 
         String title = ChatColor.translateAlternateColorCodes(
             '&', getConfig().getString("title", "&6&lXERAVO SMP")
         );
-
         objective.setDisplayName(title);
 
-        for (String old : oldLines.getOrDefault(uuid, new ArrayList<>())) {
-            board.resetScores(old);
+        // Eski satırları temizle (Görünümün titremesini önler)
+        for (String entry : board.getEntries()) {
+            board.resetScores(entry);
         }
 
         int health = (int) Math.ceil(player.getHealth() / 2.0);
@@ -89,7 +86,8 @@ public class Scoreboard extends JavaPlugin {
         String playtime = hours + "s " + (minutes % 60) + "d";
         String rank = player.isOp() ? "KURUCU" : "OYUNCU";
 
-        List<String> lines = Arrays.asList(
+        // Minecraft renk kodları tekrarlanırsa çakışmayı önlemek için her satıra benzersiz görünmeyen renk kodları ekliyoruz
+        List<String> rawLines = Arrays.asList(
             "§8§m----------------",
             "§c❤ Can: §f" + health,
             "§6Para: §f" + String.format(Locale.US, "%.0f", getMoney(player)),
@@ -99,32 +97,38 @@ public class Scoreboard extends JavaPlugin {
             "§bSüre: §f" + playtime,
             "§aOnline: §f" + Bukkit.getOnlinePlayers().size(),
             "§dRütbe: §f" + rank,
-            "§8§m----------------",
+            "§8§m----------------§r",
             "§9Discord: §fdiscord.gg/HxqTfrJmG",
             "§7Adres: §frealms.gg/yrL_qBfaL_kvkx8"
         );
 
-        List<String> entries = new ArrayList<>();
-        int score = lines.size();
+        int scoreValue = rawLines.size();
+        for (int i = 0; i < rawLines.size(); i++) {
+            String line = rawLines.get(i);
+            
+            // Aynı metne sahip satırların çakışmaması için sonuna renk kodları ekleyelim
+            String uniqueLine = line + getColorCode(i);
+            if (uniqueLine.length() > 40) {
+                uniqueLine = uniqueLine.substring(0, 40); // Minecraft satır uzunluğu sınırı
+            }
 
-        for (int i = 0; i < lines.size(); i++) {
-            String entry = lines.get(i) + ChatColor.values()[i];
-            entries.add(entry);
-            Score line = objective.getScore(entry);
-            line.setScore(score--);
+            Score score = objective.getScore(uniqueLine);
+            score.setScore(scoreValue--);
         }
 
-        oldLines.put(uuid, entries);
         player.setScoreboard(board);
     }
 
+    private String getColorCode(int index) {
+        ChatColor[] colors = ChatColor.values();
+        if (index < colors.length) {
+            return colors[index].toString();
+        }
+        return "§r";
+    }
+
     @Override
-    public boolean onCommand(
-        CommandSender sender,
-        Command command,
-        String label,
-        String[] args
-    ) {
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (command.getName().equalsIgnoreCase("para")) {
             if (!(sender instanceof Player)) {
                 sender.sendMessage("Bu komut oyuncular içindir.");
