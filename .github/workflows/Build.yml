@@ -86,7 +86,6 @@ public class ScoreboardPlugin extends JavaPlugin {
         String playtime = hours + "s " + (minutes % 60) + "d";
         String rank = player.isOp() ? "KURUCU" : "OYUNCU";
 
-        // Minecraft renk kodları tekrarlanırsa çakışmayı önlemek için her satıra benzersiz görünmeyen renk kodları ekliyoruz
         List<String> rawLines = Arrays.asList(
             "§8§m----------------",
             "§c❤ Can: §f" + health,
@@ -106,10 +105,9 @@ public class ScoreboardPlugin extends JavaPlugin {
         for (int i = 0; i < rawLines.size(); i++) {
             String line = rawLines.get(i);
             
-            // Aynı metne sahip satırların çakışmaması için sonuna renk kodları ekleyelim
             String uniqueLine = line + getColorCode(i);
             if (uniqueLine.length() > 40) {
-                uniqueLine = uniqueLine.substring(0, 40); // Minecraft satır uzunluğu sınırı
+                uniqueLine = uniqueLine.substring(0, 40);
             }
 
             Score score = objective.getScore(uniqueLine);
