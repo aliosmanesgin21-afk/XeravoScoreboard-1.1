@@ -1,38 +1,179 @@
 
-name: Xeravo Scoreboard Build
+package me.xeravo;
 
-on:
-  push:
-    branches:
-      - main
-  workflow_dispatch:
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Statistic;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scoreboard.DisplaySlot;
+import org.bukkit.scoreboard.Objective;
+import org.bukkit.scoreboard.Score;
+import org.bukkit.scheduler.BukkitRunnable;
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
+import java.util.*;
 
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+public class Scoreboard extends JavaPlugin {
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
+    private final Map<UUID, org.bukkit.scoreboard.Scoreboard> boards = new HashMap<>();
+    private final Map<UUID, List<String>> oldLines = new HashMap<>();
 
-      - name: Check files
-        run: |
-          echo "Checking project files"
-          ls -la
-          test -f pom.xml
-          test -f src/main/resources/plugin.yml
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
 
-      - name: Build
-        run: mvn -B clean package
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                for (Player player : Bukkit.getOnlinePlayers()) {
+                    updateBoard(player);
+                }
+            }
+        }.runTaskTimer(this, 20L, 20L);
 
-      - name: Upload JAR
-        uses: actions/upload-artifact@v4
-        with:
-          name: XeravoScoreboard
-          path: target/*.jar
+        getLogger().info("Xeravo Scoreboard aktif!");
+    }
+
+    @Override
+    public void onDisable() {
+        saveConfig();
+        boards.clear();
+        oldLines.clear();
+    }
+
+    private double getMoney(Player player) {
+        return getConfig().getDouble("money." + player.getUniqueId(), 0);
+    }
+
+    private void setMoney(Player player, double amount) {
+        getConfig().set("money." + player.getUniqueId(), amount);
+        saveConfig();
+    }
+
+    private void updateBoard(Player player) {
+        UUID uuid = player.getUniqueId();
+
+        org.bukkit.scoreboard.Scoreboard board = boards.get(uuid);
+
+        if (board == null) {
+            board = Bukkit.getScoreboardManager().getNewScoreboard();
+            Objective objective = board.registerNewObjective(
+                "xeravo", "dummy", "XERAVO SMP"
+            );
+            objective.setDisplaySlot(DisplaySlot.SIDEBAR);
+            boards.put(uuid, board);
+        }
+
+        Objective objective = board.getObjective("xeravo");
+
+        String title = ChatColor.translateAlternateColorCodes(
+            '&', getConfig().getString("title", "&6&lXERAVO SMP")
+        );
+
+        objective.setDisplayName(title);
+
+        for (String old : oldLines.getOrDefault(uuid, new ArrayList<>())) {
+            board.resetScores(old);
+        }
+
+        int health = (int) Math.ceil(player.getHealth() / 2.0);
+        int deaths = player.getStatistic(Statistic.DEATHS);
+        int kills = player.getStatistic(Statistic.PLAYER_KILLS);
+        int level = player.getLevel();
+
+        int ticks = player.getStatistic(Statistic.PLAY_ONE_MINUTE);
+        int minutes = ticks / 20 / 60;
+        int hours = minutes / 60;
+
+        String playtime = hours + "s " + (minutes % 60) + "d";
+        String rank = player.isOp() ? "KURUCU" : "OYUNCU";
+
+        List<String> lines = Arrays.asList(
+            "§8§m----------------",
+            "§c❤ Can: §f" + health,
+            "§6Para: §f" + String.format(Locale.US, "%.0f", getMoney(player)),
+            "§7Ölüm: §f" + deaths,
+            "§cKill: §f" + kills,
+            "§eSeviye: §f" + level,
+            "§bSüre: §f" + playtime,
+            "§aOnline: §f" + Bukkit.getOnlinePlayers().size(),
+            "§dRütbe: §f" + rank,
+            "§8§m----------------",
+            "§9Discord: §fdiscord.gg/HxqTfrJmG",
+            "§7Adres: §frealms.gg/yrL_qBfaL_kvkx8"
+        );
+
+        List<String> entries = new ArrayList<>();
+        int score = lines.size();
+
+        for (int i = 0; i < lines.size(); i++) {
+            String entry = lines.get(i) + ChatColor.values()[i];
+            entries.add(entry);
+            Score line = objective.getScore(entry);
+            line.setScore(score--);
+        }
+
+        oldLines.put(uuid, entries);
+        player.setScoreboard(board);
+    }
+
+    @Override
+    public boolean onCommand(
+        CommandSender sender,
+        Command command,
+        String label,
+        String[] args
+    ) {
+        if (command.getName().equalsIgnoreCase("para")) {
+            if (!(sender instanceof Player)) {
+                sender.sendMessage("Bu komut oyuncular içindir.");
+                return true;
+            }
+
+            Player player = (Player) sender;
+            player.sendMessage("§6Paran: §e" + getMoney(player));
+            return true;
+        }
+
+        if (command.getName().equalsIgnoreCase("paraver")) {
+            if (!sender.hasPermission("xeravo.admin")) {
+                sender.sendMessage("§cYetkin yok!");
+                return true;
+            }
+
+            if (args.length != 2) {
+                sender.sendMessage("§cKullanım: /paraver <oyuncu> <miktar>");
+                return true;
+            }
+
+            Player target = Bukkit.getPlayerExact(args[0]);
+
+            if (target == null) {
+                sender.sendMessage("§cOyuncu bulunamadı.");
+                return true;
+            }
+
+            try {
+                double amount = Double.parseDouble(args[1]);
+
+                if (!Double.isFinite(amount) || amount <= 0) {
+                    sender.sendMessage("§cGeçerli bir miktar gir.");
+                    return true;
+                }
+
+                setMoney(target, getMoney(target) + amount);
+                sender.sendMessage("§a" + target.getName() + " oyuncusuna " + amount + " para verdin.");
+                target.sendMessage("§a+" + amount + " para kazandın!");
+
+            } catch (NumberFormatException e) {
+                sender.sendMessage("§cGeçersiz miktar.");
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+}
